@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor Multi-Lenguaje + APK</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #1e1e1e; color: #ddd; display: flex; flex-direction: column; height: 100vh; }
+        header { background: #007acc; padding: 12px; text-align: center; font-size: 1.3em; }
+        .toolbar { background: #252526; padding: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        select, button { padding: 8px 12px; background: #3c3c3c; color: #ddd; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #007acc; }
+        .apk-btn { background: #34a853 !important; font-weight: bold; }
+        .container { display: flex; flex: 1; overflow: hidden; }
+        .editor-panel { flex: 1; display: flex; flex-direction: column; border-right: 1px solid #333; }
+        .tabs { display: flex; background: #252526; }
+        .tab { padding: 8px 16px; cursor: pointer; border-bottom: 3px solid transparent; }
+        .tab.active { background: #1e1e1e; border-bottom: 3px solid #007acc; }
+        textarea { flex: 1; background: #1e1e1e; color: #ddd; border: none; padding: 15px; font-family: monospace; font-size: 14px; resize: none; outline: none; }
+        .preview-panel { flex: 1; display: flex; flex-direction: column; }
+        iframe { flex: 1; border: none; background: white; }
+        .output { background: #1e1e1e; padding: 12px; font-family: monospace; white-space: pre-wrap; overflow: auto; max-height: 250px; }
+    </style>
+</head>
+<body>
+    <header>Editor Multi-Lenguaje + Generador APK (Android)</header>
+    
+    <div class="toolbar">
+        <select id="language">
+            <option value="html">HTML + CSS + JS</option>
+            <option value="lua">Lua</option>
+            <option value="java">Java</option>
+            <option value="android">Android (Java → APK)</option>
+            <option value="python">Python</option>
+            <option value="cpp">C++</option>
+            <option value="csharp">C#</option>
+            <option value="php">PHP</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="js">JavaScript Solo</option>
+        </select>
+        <button onclick="runCode()">▶ Ejecutar</button>
+        <button onclick="buildAPK()" class="apk-btn" id="apkBtn" style="display:none;">📦 Build APK</button>
+        <button onclick="clearOutput()">Limpiar</button>
+        <button onclick="saveCode()">💾 Guardar</button>
+    </div>
+
+    <div class="container">
+        <div class="editor-panel">
+            <div class="tabs" id="tabsContainer">
+                <div class="tab active" onclick="switchTab(0)" id="tab0">index.html</div>
+            </div>
+            <textarea id="codeEditor" spellcheck="false"></textarea>
+        </div>
+        
+        <div class="preview-panel">
+            <iframe id="preview" title="Vista previa"></iframe>
+            <div class="output" id="output">Salida / Logs del build aparecerán aquí...</div>
+        </div>
+    </div>
+
+    <script>
+        let currentLanguage = 'html';
+        let currentTab = 0;
+        let files = {
+            html: {0: `<!DOCTYPE html><html><head><title>Hola</title></head><body><h1>¡Hola Mundo!</h1></body></html>`, 1: `body { background: #f0f0f0; }`, 2: `console.log('Script cargado');`},
+            lua: {0: `-- Lua demo\nprint("Hola desde Lua!")`},
+            java: {0: `// Java demo\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hola Java!");\n    }\n}`},
+            android: {0: `package com.example.miapp;\n\npublic class MainActivity {\n    public static void main(String[] args) {\n        System.out.println("🚀 Mi App Android iniciada!");\n        System.out.println("Versión: 1.0");\n    }\n}`},
+            python: {0: `# Python demo\nprint("Hola desde Python!")`},
+            cpp: {0: `// C++ demo\n#include <iostream>\nint main() { std::cout << "Hola C++!"; }`},
+            csharp: {0: `// C# demo\nusing System;\nclass Program { static void Main() { Console.WriteLine("Hola C#!"); } }`},
+            php: {0: `<?php echo "Hola PHP!"; ?>`},
+            go: {0: `package main\nimport "fmt"\nfunc main() { fmt.Println("Hola Go!") }`},
+            rust: {0: `fn main() { println!("Hola Rust!"); }`},
+            js: {0: `console.log("Hola JS!");`}
+        };
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === tab));
+            loadCurrentCode();
+        }
+
+        function loadCurrentCode() {
+            const editor = document.getElementById('codeEditor');
+            editor.value = files[currentLanguage][currentTab] || '// Escribe tu código aquí';
+        }
+
+        function updatePreview() {
+            if (currentLanguage !== 'html') return;
+            const html = files.html[0] || '';
+            const css = files.html[1] || '';
+            const js = files.html[2] || '';
+            const full = `<!DOCTYPE html><html><head><style>${css}</style></head><body>${html}<script>${js}</script></body></html>`;
+            document.getElementById('preview').srcdoc = full;
+        }
+
+        function runCode() {
+            const code = document.getElementById('codeEditor').value;
+            const output = document.getElementById('output');
+            output.textContent = `Ejecutando ${currentLanguage.toUpperCase()}...\n\n`;
+            if (currentLanguage === 'html') {
+                updatePreview();
+                output.textContent += '✅ Vista previa actualizada';
+            } else if (currentLanguage === 'js') {
+                try {
+                    eval(code);
+                    output.textContent += '✅ JS ejecutado';
+                } catch(e) {
+                    output.textContent += '❌ Error: ' + e.message;
+                }
+            } else {
+                setTimeout(() => {
+                    output.textContent += `✅ Simulación de ${currentLanguage} completada (demo)`;
+                }, 400);
+            }
+        }
+
+        function buildAPK() {
+            const output = document.getElementById('output');
+            output.innerHTML = '🔨 Iniciando Gradle build...<br>';
+            setTimeout(() => {
+                output.innerHTML += '✅ Compilando recursos...<br>';
+                output.innerHTML += '✅ Compilando Java (MainActivity)...<br>';
+                output.innerHTML += '✅ Generando APK firmado...<br><br>';
+                output.innerHTML += '🎉 ¡APK generado exitosamente!<br>';
+                output.innerHTML += 'Nombre: mi-app-debug.apk<br>';
+                output.innerHTML += 'Tamaño: ~1.2 MB<br>';
+                setTimeout(() => {
+                    const blob = new Blob(["APK Demo - Simulación\n\nEn producción se usaría Android Studio.\n¡Gracias por probar el editor!"], {type: "text/plain"});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = "mi-app-debug.apk";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    output.innerHTML += '<br>📥 APK descargado (simulación)';
+                }, 600);
+            }, 500);
+        }
+
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+        }
+
+        function saveCode() {
+            const ext = currentLanguage === 'html' ? 'html' : currentLanguage === 'android' ? 'java' : currentLanguage;
+            const blob = new Blob([document.getElementById('codeEditor').value], {type: 'text/plain'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `codigo.${ext}`;
+            a.click();
+        }
+
+        function updateToolbar() {
+            const apkBtn = document.getElementById('apkBtn');
+            apkBtn.style.display = currentLanguage === 'android' ? 'inline-block' : 'none';
+            const tabs = document.getElementById('tabsContainer');
+            if (currentLanguage === 'android' || currentLanguage === 'java') {
+                tabs.innerHTML = `<div class="tab active" onclick="switchTab(0)" id="tab0">MainActivity.java</div>`;
+            } else if (currentLanguage === 'html') {
+                tabs.innerHTML = `
+                    <div class="tab active" onclick="switchTab(0)" id="tab0">index.html</div>
+                    <div class="tab" onclick="switchTab(1)" id="tab1">styles.css</div>
+                    <div class="tab" onclick="switchTab(2)" id="tab2">script.js</div>
+                `;
+            } else {
+                tabs.innerHTML = `<div class="tab active" onclick="switchTab(0)" id="tab0">codigo.${currentLanguage}</div>`;
+            }
+        }
+
+        document.getElementById('language').addEventListener('change', function() {
+            currentLanguage = this.value;
+            updateToolbar();
+            loadCurrentCode();
+            if (currentLanguage === 'html') updatePreview();
+        });
+
+        window.onload = () => {
+            updateToolbar();
+            loadCurrentCode();
+            updatePreview();
+        };
+
+        let timeout;
+        document.getElementById('codeEditor').addEventListener('input', () => {
+            files[currentLanguage][currentTab] = document.getElementById('codeEditor').value;
+            if (currentLanguage === 'html') {
+                clearTimeout(timeout);
+                timeout = setTimeout(updatePreview, 600);
+            }
+        });
+    </script>
+</body>
+</html>
